@@ -71,23 +71,32 @@ SECRET_KEY=ta_cle_secrete
 
 ### Réinitialisation du mot de passe
 
-Le backend envoie les liens de réinitialisation par SMTP. Configure ces variables
-dans l'environnement du service backend sur Render (les valeurs secrètes ne
-doivent pas être ajoutées au dépôt) :
+Le backend envoie les liens de réinitialisation via l'API HTTPS de Brevo si
+`BREVO_API_KEY` est configurée. C'est la méthode recommandée sur Render et elle
+évite les problèmes de connexion aux ports SMTP :
+
+```env
+BREVO_API_KEY=cle-api-v3-brevo
+SMTP_FROM=Task Manager <adresse-expediteur-verifiee>
+```
+
+Crée la clé API dans Brevo, dans les paramètres SMTP & API. `SMTP_FROM` doit
+être une adresse d'expéditeur vérifiée dans Brevo. Ne partage pas et n'ajoute pas
+la clé au dépôt. L'ancienne configuration SMTP reste utilisable comme solution
+de repli si `BREVO_API_KEY` n'est pas définie :
 
 ```env
 SMTP_HOST=adresse-du-serveur-smtp
 SMTP_PORT=587
 SMTP_USERNAME=identifiant-smtp
 SMTP_PASSWORD=mot-de-passe-smtp
-SMTP_FROM=adresse-expediteur
 ```
 
 `FRONTEND_URL` est facultative et vaut par défaut
 `https://task-manager-frontend-drab-six.vercel.app`. Définis-la si tu utilises un
 autre domaine frontend.
 
-Le port 465 utilise TLS implicite ; les autres ports utilisent STARTTLS.
+Avec SMTP, le port 465 utilise TLS implicite ; les autres ports utilisent STARTTLS.
 Le lien envoyé expire après 30 minutes et ne peut être utilisé qu'une seule fois.
 
 ---
