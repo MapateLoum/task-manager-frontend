@@ -91,14 +91,14 @@ export default function ResetPasswordPage() {
       ) : !token ? (
         <div className="space-y-5">
           <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-            Ce lien est invalide ou incomplet. Demande un nouveau lien de
-            réinitialisation.
+            Ce lien est invalide ou incomplet. Demande un code de vérification
+            pour réinitialiser ton mot de passe.
           </p>
           <Link
             href="/forgot-password"
             className="block w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-center font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5"
           >
-            Demander un nouveau lien
+            Demander un code
           </Link>
         </div>
       ) : (

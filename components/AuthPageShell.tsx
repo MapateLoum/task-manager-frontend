@@ -79,7 +79,7 @@ export default function AuthPageShell({
           </div>
 
           <p className="relative text-sm text-white/60">
-            Un lien temporaire, une procédure sécurisée.
+            Un code à usage unique, une procédure sécurisée.
           </p>
         </aside>
 

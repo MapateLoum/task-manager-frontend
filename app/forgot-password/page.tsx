@@ -6,39 +6,145 @@ import axios from "axios"
 import api from "@/services/api"
 import AuthPageShell from "@/components/AuthPageShell"
 
+type Step = "email" | "code" | "success"
+
+function getRequestErrorMessage(error: unknown, fallback: string) {
+  const requestError = axios.isAxiosError<{ detail?: unknown }>(error)
+  const detail =
+    requestError && typeof error.response?.data?.detail === "string"
+      ? error.response.data.detail
+      : undefined
+
+  if (detail === "La réinitialisation par email n'est pas configurée.") {
+    return "La récupération par email est momentanément indisponible. Réessaie plus tard."
+  }
+  if (detail) {
+    return detail
+  }
+  if (requestError && !error.response) {
+    return "Le serveur de récupération ne répond pas. Réessaie dans quelques instants."
+  }
+  return fallback
+}
+
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
+  const [code, setCode] = useState("")
+  const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [step, setStep] = useState<Step>("email")
   const [loading, setLoading] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
+  const [resending, setResending] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
+  const [notice, setNotice] = useState("")
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const requestCode = async (isResend = false) => {
     setErrorMessage("")
-    setLoading(true)
+    setNotice("")
+    if (isResend) {
+      setResending(true)
+    } else {
+      setLoading(true)
+    }
+
     try {
       await api.post("/auth/forgot-password", { email })
-      setSubmitted(true)
+      setStep("code")
+      setNotice(
+        "Si un compte est associé à cette adresse, un code a été envoyé. Vérifie aussi tes courriers indésirables."
+      )
     } catch (error: unknown) {
-      const requestError = axios.isAxiosError<{ detail?: string }>(error)
-      const detail = requestError ? error.response?.data?.detail : undefined
       setErrorMessage(
-        detail === "La réinitialisation par email n'est pas configurée."
-          ? "La récupération par email est momentanément indisponible. Réessaie plus tard."
-          : detail ||
-              (requestError && !error.response
-                ? "Le serveur de récupération ne répond pas. Il est peut-être en cours de redéploiement ; réessaie dans quelques instants."
-                : "Impossible d'envoyer la demande pour le moment.")
+        getRequestErrorMessage(
+          error,
+          "Impossible d'envoyer le code pour le moment."
+        )
+      )
+    } finally {
+      setLoading(false)
+      setResending(false)
+    }
+  }
+
+  const handleEmailSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void requestCode()
+  }
+
+  const handleResetSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setErrorMessage("")
+    setNotice("")
+
+    if (!/^\d{6}$/.test(code)) {
+      setErrorMessage("Saisis le code à 6 chiffres reçu par email.")
+      return
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage("Les mots de passe ne correspondent pas.")
+      return
+    }
+    if (
+      password.length < 8 ||
+      password.length > 100 ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[!@#$%^&*(),.?":{}|<>]/.test(password)
+    ) {
+      setErrorMessage(
+        "Le mot de passe doit avoir 8 à 100 caractères, une majuscule, un chiffre et un caractère spécial."
+      )
+      return
+    }
+
+    setLoading(true)
+    try {
+      await api.post("/auth/reset-password-code", {
+        email,
+        code,
+        new_password: password,
+      })
+      setCode("")
+      setPassword("")
+      setConfirmPassword("")
+      setStep("success")
+    } catch (error: unknown) {
+      setErrorMessage(
+        getRequestErrorMessage(
+          error,
+          "Impossible de réinitialiser le mot de passe."
+        )
       )
     } finally {
       setLoading(false)
     }
   }
 
+  const changeEmail = () => {
+    setStep("email")
+    setCode("")
+    setPassword("")
+    setConfirmPassword("")
+    setErrorMessage("")
+    setNotice("")
+  }
+
   return (
     <AuthPageShell
-      title="Mot de passe oublié ?"
-      description="Entre l’adresse email de ton compte. Si elle est associée à un compte, nous t’enverrons un lien temporaire pour choisir un nouveau mot de passe."
+      title={
+        step === "email"
+          ? "Mot de passe oublié ?"
+          : step === "code"
+            ? "Vérifie ton email"
+            : "Mot de passe modifié"
+      }
+      description={
+        step === "email"
+          ? "Entre l’adresse email de ton compte. Nous t’enverrons un code de vérification à 6 chiffres."
+          : step === "code"
+            ? "Saisis le code reçu et choisis ton nouveau mot de passe. Le code est valable pendant une heure."
+            : "Ton nouveau mot de passe est enregistré. Tu peux maintenant te connecter."
+      }
       footer={
         <Link
           href="/login"
@@ -48,38 +154,46 @@ export default function ForgotPasswordPage() {
         </Link>
       }
     >
-      {submitted ? (
+      {step === "success" ? (
         <div
           role="status"
-          className="flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"
+          className="space-y-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm leading-6 text-emerald-900"
         >
-          <svg
-            aria-hidden="true"
-            className="mt-0.5 h-5 w-5 shrink-0"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="m5 12 4 4L19 6"
+                />
+              </svg>
+            </span>
+            <p className="font-semibold">Réinitialisation terminée</p>
+          </div>
+          <p>Ton mot de passe a été changé avec succès.</p>
+          <Link
+            href="/login"
+            className="block w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-center font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="m5 12 4 4L19 6"
-            />
-          </svg>
-          <p>
-            Si un compte est associé à cette adresse, un lien va être envoyé.
-            Pense à vérifier tes courriers indésirables.
-          </p>
+            Se connecter
+          </Link>
         </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="space-y-6">
+      ) : step === "email" ? (
+        <form onSubmit={handleEmailSubmit} className="space-y-6">
           {errorMessage && (
             <div
               role="alert"
               className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"
             >
-              <p className="font-semibold">La demande n’a pas pu être envoyée</p>
+              <p className="font-semibold">Le code n’a pas pu être envoyé</p>
               <p className="mt-1">{errorMessage}</p>
             </div>
           )}
@@ -108,8 +222,114 @@ export default function ForgotPasswordPage() {
             disabled={loading}
             className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Envoi en cours..." : "Envoyer le lien"}
+            {loading ? "Envoi du code..." : "Recevoir un code"}
           </button>
+        </form>
+      ) : (
+        <form onSubmit={handleResetSubmit} className="space-y-5">
+          {notice && (
+            <div
+              role="status"
+              className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm leading-6 text-violet-900"
+            >
+              {notice}
+            </div>
+          )}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"
+            >
+              <p className="font-semibold">La réinitialisation a échoué</p>
+              <p className="mt-1">{errorMessage}</p>
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="code"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Code reçu par email
+            </label>
+            <input
+              id="code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+              value={code}
+              onChange={(event) =>
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-center font-mono text-2xl tracking-[0.5em] text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+              placeholder="000000"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Nouveau mot de passe
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="confirm-password"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Confirmer le nouveau mot de passe
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Vérification..." : "Valider et changer le mot de passe"}
+          </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={changeEmail}
+              className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
+            >
+              Modifier l’adresse email
+            </button>
+            <button
+              type="button"
+              onClick={() => void requestCode(true)}
+              disabled={resending}
+              className="text-sm font-semibold text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {resending ? "Renvoi..." : "Renvoyer le code"}
+            </button>
+          </div>
         </form>
       )}
     </AuthPageShell>
