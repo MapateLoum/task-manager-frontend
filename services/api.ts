@@ -18,9 +18,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestPath = (error.config?.url ?? "")
+      .split("?")[0]
+      .replace(/\/+$/, "")
+    const isLoginRequest =
+      requestPath === "/auth/login" || requestPath.endsWith("/auth/login")
+
+    if (error.response?.status === 401 && !isLoginRequest) {
       localStorage.removeItem("token")
-      window.location.href = "/login"
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login"
+      }
     }
     return Promise.reject(error)
   }
