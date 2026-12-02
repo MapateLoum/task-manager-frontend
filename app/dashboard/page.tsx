@@ -54,6 +54,24 @@ const UserIcon = () => (
   </svg>
 )
 
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return fallback
+  }
+
+  const response = error.response
+  if (typeof response !== "object" || response === null || !("data" in response)) {
+    return fallback
+  }
+
+  const data = response.data
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return fallback
+  }
+
+  return typeof data.detail === "string" ? data.detail : fallback
+}
+
 export default function DashboardPage() {
   const router = useRouter()
   const { user, logout } = useAuthStore()
@@ -61,8 +79,10 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editProject, setEditProject] = useState<Project | null>(null)
+  const [deleteProject, setDeleteProject] = useState<Project | null>(null)
   const [form, setForm] = useState({ titre: "", description: "" })
   const [submitting, setSubmitting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [search, setSearch] = useState("")
 
   useEffect(() => {
@@ -73,7 +93,7 @@ export default function DashboardPage() {
     try {
       const response = await api.get("/projects/")
       setProjects(response.data)
-    } catch (error) {
+    } catch {
       toast.error("Erreur lors du chargement des projets")
     } finally {
       setLoading(false)
@@ -99,21 +119,28 @@ export default function DashboardPage() {
       setForm({ titre: "", description: "" })
       setEditProject(null)
       fetchProjects()
-    } catch (error: any) {
-      toast.error(error.response?.data?.detail || "Une erreur est survenue")
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, "Une erreur est survenue"))
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Supprimer ce projet ?")) return
+  const handleDelete = async () => {
+    if (!deleteProject) return
+
+    setDeleting(true)
     try {
-      await api.delete(`/projects/${id}`)
-      toast.success("Projet supprimé !")
-      fetchProjects()
-    } catch (error) {
-      toast.error("Erreur lors de la suppression")
+      await api.delete(`/projects/${deleteProject.id}`)
+      setProjects((currentProjects) =>
+        currentProjects.filter((project) => project.id !== deleteProject.id)
+      )
+      toast.success(`Projet « ${deleteProject.titre} » supprimé !`)
+      setDeleteProject(null)
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, "Erreur lors de la suppression du projet"))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -324,26 +351,30 @@ export default function DashboardPage() {
                       <div className="bg-white/20 rounded-xl flex-shrink-0" style={{ padding: "8px" }}>
                         <FolderIcon />
                       </div>
-                      <div className="flex gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <motion.button
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => handleEdit(project)}
-                          className="bg-white/10 hover:bg-white/20 text-white rounded-lg transition"
-                          style={{ padding: "8px" }}
-                        >
-                          <EditIcon />
-                        </motion.button>
-                        <motion.button
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => handleDelete(project.id)}
-                          className="bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-lg transition"
-                          style={{ padding: "8px" }}
-                        >
-                          <TrashIcon />
-                        </motion.button>
-                      </div>
+                      {project.owner_id === user?.id && (
+                        <div className="flex gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <motion.button
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => handleEdit(project)}
+                            aria-label={`Modifier ${project.titre}`}
+                            className="bg-white/10 hover:bg-white/20 text-white rounded-lg transition"
+                            style={{ padding: "8px" }}
+                          >
+                            <EditIcon />
+                          </motion.button>
+                          <motion.button
+                            whileHover={{ scale: 1.1 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => setDeleteProject(project)}
+                            aria-label={`Supprimer ${project.titre}`}
+                            className="bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-lg transition"
+                            style={{ padding: "8px" }}
+                          >
+                            <TrashIcon />
+                          </motion.button>
+                        </div>
+                      )}
                     </div>
 
                     <h3
@@ -468,6 +499,59 @@ export default function DashboardPage() {
                     </motion.button>
                   </div>
                 </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {deleteProject && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
+              style={{ padding: "16px" }}
+              onClick={() => !deleting && setDeleteProject(null)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-project-title"
+                aria-describedby="delete-project-description"
+                className="bg-gradient-to-br from-violet-700 via-purple-700 to-indigo-800 rounded-2xl shadow-2xl w-full max-w-md border border-white/20"
+                style={{ padding: "28px 24px" }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2 id="delete-project-title" className="text-xl font-bold text-white" style={{ marginBottom: "10px" }}>
+                  Supprimer ce projet ?
+                </h2>
+                <p id="delete-project-description" className="text-white/75" style={{ marginBottom: "24px" }}>
+                  Le projet « {deleteProject.titre} » sera supprimé définitivement.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setDeleteProject(null)}
+                    className="flex-1 bg-white/10 hover:bg-white/20 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                    style={{ padding: "12px 20px" }}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleDelete}
+                    className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                    style={{ padding: "12px 20px" }}
+                  >
+                    {deleting ? "Suppression..." : "Supprimer"}
+                  </button>
+                </div>
               </motion.div>
             </motion.div>
           )}
