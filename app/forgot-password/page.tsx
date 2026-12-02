@@ -5,7 +5,7 @@ import Link from "next/link"
 import axios from "axios"
 import api from "@/services/api"
 import toast from "react-hot-toast"
-import PageWrapper from "@/components/PageWrapper"
+import AuthPageShell from "@/components/AuthPageShell"
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
@@ -24,7 +24,9 @@ export default function ForgotPasswordPage() {
         ? error.response?.data?.detail
         : undefined
       toast.error(
-        detail ||
+        detail === "La réinitialisation par email n'est pas configurée."
+          ? "La récupération par email est momentanément indisponible. Réessaie plus tard."
+          : detail ||
           "Impossible d'envoyer la demande pour le moment."
       )
     } finally {
@@ -33,57 +35,72 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <PageWrapper>
-      <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-600 p-6">
-        <section className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-white shadow-2xl backdrop-blur-md sm:p-10">
-          <h1 className="mb-2 text-3xl font-bold">Mot de passe oublié ?</h1>
-          <p className="mb-6 text-white/80">
-            Saisis l&apos;adresse email de ton compte. Si elle est associée à un
-            compte, tu recevras un lien temporaire pour choisir un nouveau mot
-            de passe.
+    <AuthPageShell
+      title="Mot de passe oublié ?"
+      description="Entre l’adresse email de ton compte. Si elle est associée à un compte, nous t’enverrons un lien temporaire pour choisir un nouveau mot de passe."
+      footer={
+        <Link
+          href="/login"
+          className="text-sm font-semibold text-violet-700 transition hover:text-violet-900"
+        >
+          Retour à la connexion
+        </Link>
+      }
+    >
+      {submitted ? (
+        <div
+          role="status"
+          className="flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"
+        >
+          <svg
+            aria-hidden="true"
+            className="mt-0.5 h-5 w-5 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="m5 12 4 4L19 6"
+            />
+          </svg>
+          <p>
+            Si un compte est associé à cette adresse, un lien va être envoyé.
+            Pense à vérifier tes courriers indésirables.
           </p>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Adresse email
+            </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+              placeholder="ton@email.com"
+            />
+          </div>
 
-          {submitted ? (
-            <div className="rounded-xl bg-white/10 p-4 text-sm">
-              Si un compte est associé à cette adresse, un lien de
-              réinitialisation va être envoyé. Vérifie aussi tes courriers
-              indésirables.
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label htmlFor="email" className="mb-2 block font-medium">
-                  Adresse email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white/50"
-                  placeholder="ton@email.com"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-white px-4 py-3 font-semibold text-violet-700 transition hover:bg-white/90 disabled:opacity-50"
-              >
-                {loading ? "Envoi en cours..." : "Envoyer le lien"}
-              </button>
-            </form>
-          )}
-
-          <p className="mt-6 text-center text-sm text-white/80">
-            <Link href="/login" className="font-semibold text-white hover:underline">
-              Retour à la connexion
-            </Link>
-          </p>
-        </section>
-      </main>
-    </PageWrapper>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Envoi en cours..." : "Envoyer le lien"}
+          </button>
+        </form>
+      )}
+    </AuthPageShell>
   )
 }

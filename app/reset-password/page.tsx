@@ -6,7 +6,7 @@ import Link from "next/link"
 import axios from "axios"
 import api from "@/services/api"
 import toast from "react-hot-toast"
-import PageWrapper from "@/components/PageWrapper"
+import AuthPageShell from "@/components/AuthPageShell"
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -58,7 +58,9 @@ export default function ResetPasswordPage() {
         ? error.response?.data?.detail
         : undefined
       toast.error(
-        detail ||
+        detail === "La réinitialisation par email n'est pas configurée."
+          ? "La récupération par email est momentanément indisponible. Réessaie plus tard."
+          : detail ||
           "Impossible de réinitialiser le mot de passe."
       )
     } finally {
@@ -67,82 +69,82 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <PageWrapper>
-      <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-600 p-6">
-        <section className="w-full max-w-md rounded-3xl bg-white/10 p-8 text-white shadow-2xl backdrop-blur-md sm:p-10">
-          <h1 className="mb-2 text-3xl font-bold">Nouveau mot de passe</h1>
-          <p className="mb-6 text-white/80">
-            Choisis un mot de passe contenant une majuscule, un chiffre et un
-            caractère spécial.
+    <AuthPageShell
+      title="Nouveau mot de passe"
+      description="Choisis un mot de passe sécurisé avec au moins 8 caractères, une majuscule, un chiffre et un caractère spécial."
+      footer={
+        <Link
+          href="/login"
+          className="text-sm font-semibold text-violet-700 transition hover:text-violet-900"
+        >
+          Retour à la connexion
+        </Link>
+      }
+    >
+      {!tokenLoaded ? (
+        <p role="status" className="text-sm text-slate-600">
+          Vérification du lien...
+        </p>
+      ) : !token ? (
+        <div className="space-y-5">
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+            Ce lien est invalide ou incomplet. Demande un nouveau lien de
+            réinitialisation.
           </p>
+          <Link
+            href="/forgot-password"
+            className="block w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-center font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5"
+          >
+            Demander un nouveau lien
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Nouveau mot de passe
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+            />
+          </div>
 
-          {!tokenLoaded ? (
-            <p className="text-white/80">Vérification du lien...</p>
-          ) : !token ? (
-            <div className="space-y-5">
-              <p className="rounded-xl bg-white/10 p-4 text-sm">
-                Le lien est invalide ou incomplet. Demande un nouveau lien de
-                réinitialisation.
-              </p>
-              <Link
-                href="/forgot-password"
-                className="block rounded-xl bg-white px-4 py-3 text-center font-semibold text-violet-700 transition hover:bg-white/90"
-              >
-                Demander un nouveau lien
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label htmlFor="password" className="mb-2 block font-medium">
-                  Nouveau mot de passe
-                </label>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white/50"
-                />
-              </div>
+          <div>
+            <label
+              htmlFor="confirm-password"
+              className="mb-2 block text-sm font-semibold text-slate-800"
+            >
+              Confirmer le mot de passe
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-violet-500/10"
+            />
+          </div>
 
-              <div>
-                <label
-                  htmlFor="confirm-password"
-                  className="mb-2 block font-medium"
-                >
-                  Confirmer le mot de passe
-                </label>
-                <input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-white/50"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-white px-4 py-3 font-semibold text-violet-700 transition hover:bg-white/90 disabled:opacity-50"
-              >
-                {loading ? "Enregistrement..." : "Changer le mot de passe"}
-              </button>
-            </form>
-          )}
-
-          <p className="mt-6 text-center text-sm text-white/80">
-            <Link href="/login" className="font-semibold text-white hover:underline">
-              Retour à la connexion
-            </Link>
-          </p>
-        </section>
-      </main>
-    </PageWrapper>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Enregistrement..." : "Changer le mot de passe"}
+          </button>
+        </form>
+      )}
+    </AuthPageShell>
   )
 }

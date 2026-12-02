@@ -76,13 +76,16 @@ dans l'environnement du service backend sur Render (les valeurs secrètes ne
 doivent pas être ajoutées au dépôt) :
 
 ```env
-FRONTEND_URL=https://task-manager-frontend-drab-six.vercel.app
 SMTP_HOST=adresse-du-serveur-smtp
 SMTP_PORT=587
 SMTP_USERNAME=identifiant-smtp
 SMTP_PASSWORD=mot-de-passe-smtp
 SMTP_FROM=adresse-expediteur
 ```
+
+`FRONTEND_URL` est facultative et vaut par défaut
+`https://task-manager-frontend-drab-six.vercel.app`. Définis-la si tu utilises un
+autre domaine frontend.
 
 Le port 465 utilise TLS implicite ; les autres ports utilisent STARTTLS.
 Le lien envoyé expire après 30 minutes et ne peut être utilisé qu'une seule fois.
