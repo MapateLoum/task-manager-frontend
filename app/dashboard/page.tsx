@@ -74,7 +74,7 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
 
 export default function DashboardPage() {
   const router = useRouter()
-  const { user, logout } = useAuthStore()
+  const { user, setUser, logout } = useAuthStore()
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -91,8 +91,12 @@ export default function DashboardPage() {
 
   const fetchProjects = async () => {
     try {
-      const response = await api.get("/projects/")
-      setProjects(response.data)
+      const [projectsResponse, userResponse] = await Promise.all([
+        api.get("/projects/"),
+        user ? Promise.resolve(null) : api.get("/auth/me"),
+      ])
+      setProjects(projectsResponse.data)
+      if (userResponse) setUser(userResponse.data)
     } catch {
       toast.error("Erreur lors du chargement des projets")
     } finally {

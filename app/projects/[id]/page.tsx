@@ -132,7 +132,7 @@ const getErrorMessage = (error: unknown): string => {
 
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter()
-  const { user, logout } = useAuthStore()
+  const { user, setUser, logout } = useAuthStore()
   const { id: projectId } = use(params)
 
   const [project, setProject] = useState<Project | null>(null)
@@ -162,12 +162,14 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
 
   const fetchAll = async () => {
     try {
-      const [projRes, tasksRes] = await Promise.all([
+      const [projRes, tasksRes, userRes] = await Promise.all([
         api.get(`/projects/${projectId}`),
         api.get(`/projects/${projectId}/tasks`),
+        user ? Promise.resolve(null) : api.get("/auth/me"),
       ])
       setProject(projRes.data)
       setTasks(tasksRes.data)
+      if (userRes) setUser(userRes.data)
     } catch {
       toast.error("Erreur lors du chargement")
       router.push("/dashboard")
