@@ -15,6 +15,7 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [loading, setLoading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
 
   useEffect(() => {
     setToken(new URLSearchParams(window.location.search).get("token") || "")
@@ -45,6 +46,7 @@ export default function ResetPasswordPage() {
       return
     }
 
+    setErrorMessage("")
     setLoading(true)
     try {
       const response = await api.post("/auth/reset-password", {
@@ -54,14 +56,15 @@ export default function ResetPasswordPage() {
       toast.success(response.data.message)
       router.push("/login")
     } catch (error: unknown) {
-      const detail = axios.isAxiosError<{ detail?: string }>(error)
-        ? error.response?.data?.detail
-        : undefined
-      toast.error(
+      const requestError = axios.isAxiosError<{ detail?: string }>(error)
+      const detail = requestError ? error.response?.data?.detail : undefined
+      setErrorMessage(
         detail === "La réinitialisation par email n'est pas configurée."
           ? "La récupération par email est momentanément indisponible. Réessaie plus tard."
           : detail ||
-          "Impossible de réinitialiser le mot de passe."
+              (requestError && !error.response
+                ? "Le serveur ne répond pas. Il est peut-être en cours de redéploiement ; réessaie dans quelques instants."
+                : "Impossible de réinitialiser le mot de passe.")
       )
     } finally {
       setLoading(false)
@@ -100,6 +103,18 @@ export default function ResetPasswordPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"
+            >
+              <p className="font-semibold">
+                Le mot de passe n’a pas pu être changé
+              </p>
+              <p className="mt-1">{errorMessage}</p>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="password"

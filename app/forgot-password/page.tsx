@@ -4,30 +4,31 @@ import { FormEvent, useState } from "react"
 import Link from "next/link"
 import axios from "axios"
 import api from "@/services/api"
-import toast from "react-hot-toast"
 import AuthPageShell from "@/components/AuthPageShell"
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [errorMessage, setErrorMessage] = useState("")
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setErrorMessage("")
     setLoading(true)
     try {
-      const response = await api.post("/auth/forgot-password", { email })
+      await api.post("/auth/forgot-password", { email })
       setSubmitted(true)
-      toast.success(response.data.message)
     } catch (error: unknown) {
-      const detail = axios.isAxiosError<{ detail?: string }>(error)
-        ? error.response?.data?.detail
-        : undefined
-      toast.error(
+      const requestError = axios.isAxiosError<{ detail?: string }>(error)
+      const detail = requestError ? error.response?.data?.detail : undefined
+      setErrorMessage(
         detail === "La réinitialisation par email n'est pas configurée."
           ? "La récupération par email est momentanément indisponible. Réessaie plus tard."
           : detail ||
-          "Impossible d'envoyer la demande pour le moment."
+              (requestError && !error.response
+                ? "Le serveur de récupération ne répond pas. Il est peut-être en cours de redéploiement ; réessaie dans quelques instants."
+                : "Impossible d'envoyer la demande pour le moment.")
       )
     } finally {
       setLoading(false)
@@ -73,6 +74,16 @@ export default function ForgotPasswordPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"
+            >
+              <p className="font-semibold">La demande n’a pas pu être envoyée</p>
+              <p className="mt-1">{errorMessage}</p>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="email"
