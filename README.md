@@ -94,7 +94,8 @@ SMTP_PASSWORD=mot-de-passe-smtp
 
 Avec SMTP, le port 465 utilise TLS implicite ; les autres ports utilisent STARTTLS.
 Le code à 6 chiffres expire après une heure, ne peut être utilisé qu'une seule
-fois et est invalidé après cinq essais incorrects.
+fois et est invalidé après cinq essais incorrects. Après validation du code, la
+modification du mot de passe doit être terminée dans les 15 minutes.
 
 ---
 

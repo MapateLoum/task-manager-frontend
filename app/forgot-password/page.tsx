@@ -6,7 +6,7 @@ import axios from "axios"
 import api from "@/services/api"
 import AuthPageShell from "@/components/AuthPageShell"
 
-type Step = "email" | "code" | "success"
+type Step = "email" | "code" | "password" | "success"
 
 function getRequestErrorMessage(error: unknown, fallback: string) {
   const requestError = axios.isAxiosError<{ detail?: unknown }>(error)
@@ -30,6 +30,7 @@ function getRequestErrorMessage(error: unknown, fallback: string) {
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
+  const [verificationToken, setVerificationToken] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [step, setStep] = useState<Step>("email")
@@ -71,7 +72,7 @@ export default function ForgotPasswordPage() {
     void requestCode()
   }
 
-  const handleResetSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleCodeSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorMessage("")
     setNotice("")
@@ -80,6 +81,33 @@ export default function ForgotPasswordPage() {
       setErrorMessage("Saisis le code à 6 chiffres reçu par email.")
       return
     }
+
+    setLoading(true)
+    try {
+      const response = await api.post<{ verification_token: string }>(
+        "/auth/verify-reset-code",
+        { email, code }
+      )
+      setVerificationToken(response.data.verification_token)
+      setCode("")
+      setNotice(
+        "Code validé. Tu as 15 minutes pour choisir et enregistrer ton nouveau mot de passe."
+      )
+      setStep("password")
+    } catch (error: unknown) {
+      setErrorMessage(
+        getRequestErrorMessage(error, "Impossible de vérifier le code.")
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setErrorMessage("")
+    setNotice("")
+
     if (password !== confirmPassword) {
       setErrorMessage("Les mots de passe ne correspondent pas.")
       return
@@ -99,12 +127,11 @@ export default function ForgotPasswordPage() {
 
     setLoading(true)
     try {
-      await api.post("/auth/reset-password-code", {
-        email,
-        code,
+      await api.post("/auth/reset-password-verified", {
+        verification_token: verificationToken,
         new_password: password,
       })
-      setCode("")
+      setVerificationToken("")
       setPassword("")
       setConfirmPassword("")
       setStep("success")
@@ -123,6 +150,7 @@ export default function ForgotPasswordPage() {
   const changeEmail = () => {
     setStep("email")
     setCode("")
+    setVerificationToken("")
     setPassword("")
     setConfirmPassword("")
     setErrorMessage("")
@@ -136,14 +164,18 @@ export default function ForgotPasswordPage() {
           ? "Mot de passe oublié ?"
           : step === "code"
             ? "Vérifie ton email"
-            : "Mot de passe modifié"
+            : step === "password"
+              ? "Nouveau mot de passe"
+              : "Mot de passe modifié"
       }
       description={
         step === "email"
           ? "Entre l’adresse email de ton compte. Nous t’enverrons un code de vérification à 6 chiffres."
           : step === "code"
-            ? "Saisis le code reçu et choisis ton nouveau mot de passe. Le code est valable pendant une heure."
-            : "Ton nouveau mot de passe est enregistré. Tu peux maintenant te connecter."
+            ? "Saisis le code reçu par email. Il est valable pendant une heure."
+            : step === "password"
+              ? "Ton code est vérifié. Tu as 15 minutes pour choisir ton nouveau mot de passe sécurisé."
+              : "Ton nouveau mot de passe est enregistré. Tu peux maintenant te connecter."
       }
       footer={
         <Link
@@ -225,8 +257,8 @@ export default function ForgotPasswordPage() {
             {loading ? "Envoi du code..." : "Recevoir un code"}
           </button>
         </form>
-      ) : (
-        <form onSubmit={handleResetSubmit} className="space-y-5">
+      ) : step === "code" ? (
+        <form onSubmit={handleCodeSubmit} className="space-y-5">
           {notice && (
             <div
               role="status"
@@ -269,6 +301,52 @@ export default function ForgotPasswordPage() {
             />
           </div>
 
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Vérification..." : "Vérifier le code"}
+          </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={changeEmail}
+              className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
+            >
+              Modifier l’adresse email
+            </button>
+            <button
+              type="button"
+              onClick={() => void requestCode(true)}
+              disabled={resending}
+              className="text-sm font-semibold text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {resending ? "Renvoi..." : "Renvoyer le code"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form onSubmit={handleResetSubmit} className="space-y-5">
+          {notice && (
+            <div
+              role="status"
+              className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900"
+            >
+              {notice}
+            </div>
+          )}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"
+            >
+              <p className="font-semibold">Le mot de passe n’a pas pu être changé</p>
+              <p className="mt-1">{errorMessage}</p>
+            </div>
+          )}
+
           <div>
             <label
               htmlFor="password"
@@ -310,26 +388,16 @@ export default function ForgotPasswordPage() {
             disabled={loading}
             className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:-translate-y-0.5 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Vérification..." : "Valider et changer le mot de passe"}
+            {loading ? "Enregistrement..." : "Changer le mot de passe"}
           </button>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <button
-              type="button"
-              onClick={changeEmail}
-              className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
-            >
-              Modifier l’adresse email
-            </button>
-            <button
-              type="button"
-              onClick={() => void requestCode(true)}
-              disabled={resending}
-              className="text-sm font-semibold text-violet-700 transition hover:text-violet-900 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {resending ? "Renvoi..." : "Renvoyer le code"}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={changeEmail}
+            className="w-full text-sm font-medium text-slate-600 transition hover:text-slate-900"
+          >
+            Recommencer la vérification
+          </button>
         </form>
       )}
     </AuthPageShell>
