@@ -98,11 +98,35 @@ const PRIORITY_CONFIG = {
 }
 
 // Helper pour extraire le message d'erreur proprement
-const getErrorMessage = (error: any): string => {
-  const detail = error.response?.data?.detail
-  if (!detail) return "Une erreur est survenue"
-  if (Array.isArray(detail)) return detail[0]?.msg || "Erreur de validation"
+const getErrorMessage = (error: unknown): string => {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return "Une erreur est survenue"
+  }
+
+  const response = error.response
+  if (typeof response !== "object" || response === null || !("data" in response)) {
+    return "Une erreur est survenue"
+  }
+
+  const data = response.data
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return "Une erreur est survenue"
+  }
+
+  const detail = data.detail
   if (typeof detail === "string") return detail
+  if (Array.isArray(detail)) {
+    const firstError = detail[0]
+    if (
+      typeof firstError === "object" &&
+      firstError !== null &&
+      "msg" in firstError &&
+      typeof firstError.msg === "string"
+    ) {
+      return firstError.msg
+    }
+    return "Erreur de validation"
+  }
   return "Une erreur est survenue"
 }
 
@@ -118,6 +142,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [showInviteModal, setShowInviteModal] = useState(false)
   const [editTask, setEditTask] = useState<Task | null>(null)
+  const [deleteTask, setDeleteTask] = useState<Task | null>(null)
 
   const [taskForm, setTaskForm] = useState({
     titre: "",
@@ -129,6 +154,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   })
   const [inviteEmail, setInviteEmail] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [deletingTask, setDeletingTask] = useState(false)
 
   useEffect(() => {
     fetchAll()
@@ -176,21 +202,28 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       setShowTaskModal(false)
       resetTaskForm()
       fetchAll()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(getErrorMessage(error))
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleDeleteTask = async (id: string) => {
-    if (!confirm("Supprimer cette tâche ?")) return
+  const handleDeleteTask = async () => {
+    if (!deleteTask) return
+
+    setDeletingTask(true)
     try {
-      await api.delete(`/tasks/${id}`)
-      toast.success("Tâche supprimée !")
-      fetchAll()
-    } catch (error: any) {
+      await api.delete(`/tasks/${deleteTask.id}`)
+      setTasks((currentTasks) =>
+        currentTasks.filter((task) => task.id !== deleteTask.id)
+      )
+      toast.success(`Tâche « ${deleteTask.titre} » supprimée !`)
+      setDeleteTask(null)
+    } catch (error: unknown) {
       toast.error(getErrorMessage(error))
+    } finally {
+      setDeletingTask(false)
     }
   }
 
@@ -211,7 +244,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     try {
       await api.put(`/tasks/${task.id}`, { ...task, status: newStatus })
       fetchAll()
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(getErrorMessage(error))
     }
   }
@@ -228,7 +261,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       toast.success("Invitation envoyée ! 🎉")
       setShowInviteModal(false)
       setInviteEmail("")
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(getErrorMessage(error))
     } finally {
       setSubmitting(false)
@@ -484,7 +517,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                                 <motion.button
                                   whileHover={{ scale: 1.1 }}
                                   whileTap={{ scale: 0.9 }}
-                                  onClick={() => handleDeleteTask(task.id)}
+                                  onClick={() => setDeleteTask(task)}
+                                  aria-label={`Supprimer ${task.titre}`}
                                   className="bg-red-500/20 hover:bg-red-500/40 text-red-300 rounded-lg transition"
                                   style={{ padding: "6px" }}
                                 >
@@ -705,7 +739,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   Inviter un membre
                 </h2>
                 <p className="text-white/70" style={{ fontSize: "14px", marginBottom: "28px" }}>
-                  Entre l'email de la personne à inviter sur ce projet
+                  Entre l&apos;email de la personne à inviter sur ce projet
                 </p>
 
                 <form onSubmit={handleInvite}>
@@ -754,6 +788,59 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                     </motion.button>
                   </div>
                 </form>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {deleteTask && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
+              style={{ padding: "16px" }}
+              onClick={() => !deletingTask && setDeleteTask(null)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 12 }}
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-task-title"
+                aria-describedby="delete-task-description"
+                className="bg-gradient-to-br from-violet-700 via-purple-700 to-indigo-800 rounded-2xl shadow-2xl w-full max-w-md border border-white/20"
+                style={{ padding: "28px 24px" }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2 id="delete-task-title" className="text-xl font-bold text-white" style={{ marginBottom: "10px" }}>
+                  Supprimer cette tâche ?
+                </h2>
+                <p id="delete-task-description" className="text-white/75" style={{ marginBottom: "24px" }}>
+                  La tâche « {deleteTask.titre} » sera supprimée définitivement.
+                </p>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    disabled={deletingTask}
+                    onClick={() => setDeleteTask(null)}
+                    className="flex-1 bg-white/10 hover:bg-white/20 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                    style={{ padding: "12px 20px" }}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingTask}
+                    onClick={handleDeleteTask}
+                    className="flex-1 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition disabled:opacity-50"
+                    style={{ padding: "12px 20px" }}
+                  >
+                    {deletingTask ? "Suppression..." : "Supprimer"}
+                  </button>
+                </div>
               </motion.div>
             </motion.div>
           )}
